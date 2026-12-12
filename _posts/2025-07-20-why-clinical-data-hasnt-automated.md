@@ -1,7 +1,8 @@
 ---
 title: "We Had the Blueprint the Whole Time: Why Clinical Data Hasn't Automated (Yet)"
 permalink: /why-clinical-data-hasnt-automated-yet/
-excerpt_separator: "<!--more-->"
+last_modified_at: 2026-12-12
+excerpt: "If the study build already tells us what a field means, why are we still asking programmers to piece it back together? I tried using CDISC ODM to generate part of an SDTM program."
 categories:
   - Modernization in Pharma & Clinical Data
 # tags:
@@ -14,149 +15,70 @@ header:
   teaser: /assets/images/article_image_5.png
 ---
 
-<div class="notice--info">
-  This article explores how the CDISC Operational Data Model (ODM) is underutilized, and could be the missing infrastructure layer in clinical data automation.
-</div>
-
----
+*Originally published July 20, 2025. Updated December 12, 2026 with an example from my working prototype.*
 
 <img src="/assets/images/article_image_5.png" alt="article image 5" class="center-image" />
 
 <p align="center">Image created by the author</p>
 
-> In clinical data workflows, the technical potential has always outpaced organizational readiness.
+I keep coming back to a fairly simple question. How many times do we need to document the same field before we can use it?
 
-Clinical data standards like CDISC ODM give us everything we need to automate SDTM transformations, but the industry hasn't taken full advantage. This post explores why, and how we can finally bridge that gap.
+Take a subject identifier. Someone defines the field when they build the study. It shows up in the raw data as `SUBJECT`. A programmer puts it in a mapping spreadsheet next to `DM.SUBJID`. Then someone writes the code to make that assignment.
 
-For over two decades, CDISC has provided us with deeply thoughtful metadata standards. The Operational Data Model (ODM) wasn't just created to document what we did; it was designed to enable automation, consistency, and reuse. It gave us a structured, machine-readable way to describe the forms, fields, controlled terminology, and relationships that make up a clinical trial.
+Writing that line of code is probably the easiest part of the whole exercise. What frustrates me is how often we have to piece the relationship back together, study after study, when someone may have already established it during the study build.
 
-Despite that foundation, much of the day-to-day work in clinical data still relies on manual translation. SDTM specifications are copied into spreadsheets, mappings are recreated study by study, and large volumes of transformation logic are written by hand even when the underlying patterns repeat.
+That's what got me interested in the CDISC Operational Data Model (ODM).
 
-This gap is structural. Teams operate within constraints shaped by limited resources, disconnected tooling, and processes that evolved around legacy workflows.
+## Why I started with ODM
 
-There is opportunity to change that.
+An electronic data capture (EDC) system can export a study definition in ODM. That file can tell us which items appear on a form, how they're identified, what type of data they collect and which codelists they use. A spreadsheet of raw data alone doesn't give us all of that context.
 
-> **NOTE:** For definitions of any unfamiliar terms, see the Glossary of Acronyms at the end of this article.
+I wanted to see how much of the work we do when writing Study Data Tabulation Model (SDTM) specifications could start with that file. So I built a small example.
 
-## The ODM: More Than Metadata — It's Infrastructure
-
-Let's start with the basics.
-
-The CDISC Operational Data Model (ODM-XML) is a standardized format for representing:
-
-- Study design.  
-- Case report forms.  
-- Item definitions (with datatypes, labels, units, etc.).  
-- Codelists and value-level metadata.  
-- Audit trails, versioning, and relationships.  
-
-It's verbose, yes, but it's also deeply rich, and if we treat it as the source of truth, it can do more than describe a study. It can become the foundation for:
-
-- Automated SDTM scaffolding.  
-- Study-agnostic data transformations.  
-- Real-time metadata traceability.  
-- Spec-to-code pipelines with overrides.  
-- AI-assisted mapping and validation.  
-
-ODM often goes underutilized because we've never been encouraged to treat it as a functional tool.
-
-##  Example: What's Actually in an ODM File?
-Here's a simplified snippet of what you might find in a real-world ODM file:
+Here's an actual item from the [VEXIN-03 example study](https://github.com/mlogan914/sdtm-blueprint-as-a-service/blob/main/odm-2-0/studies/VEXIN-03/inputs/odm/VEXIN-03/odm.xml).
 
 ```xml
-<ItemDef OID="IT.QS.QSSTRESC" Name="Severity" DataType="text">
-  <Question>Severity of Pain</Question>
-  <CodeListRef CodeListOID="CL.SEVERITY_SCALE"/>
-</ItemDef>
-
-<CodeList OID="CL.SEVERITY_SCALE" Name="Severity Scale">
-  <CodeListItem CodedValue="MILD"><Decode><TranslatedText>Mild</TranslatedText></Decode></CodeListItem>
-  <CodeListItem CodedValue="MOD"><Decode><TranslatedText>Moderate</TranslatedText></Decode></CodeListItem>
-  <CodeListItem CodedValue="SEV"><Decode><TranslatedText>Severe</TranslatedText></Decode></CodeListItem>
-</CodeList>
+<ItemDef OID="IT.DM.SUBJID" Name="SUBJECT" DataType="text" Length="200" />
 ```
-From just this, a system could:
-- Infer the appropriate STRESC and STRESN logic
-- Scaffold the QS domain's QSSTRESC variable with appropriate mapping
-- Validate data values against the codelist
 
-Instead of using this directly, we often retype this same information into a spec spreadsheet, and then again into SAS code.
+There are two decisions tucked into that one line. In my example, `Name` matches the column in the raw data. I also chose an object identifier (OID) that tells me the intended SDTM domain and variable.
 
-## Why Haven't We Used the Specs CDISC Gave Us?
+My program reads `DM` and `SUBJID` from the identifier, checks that combination against the SDTM Implementation Guide (SDTMIG) reference metadata and proposes a mapping. Here's the expression it generates for the dbt model.
 
-This is the real question, and it deserves reflection.
+```sql
+dm_input.subject AS SUBJID
+```
 
-Here are a few reasons I've observed:
+The interesting part to me is **who got to choose that identifier**. In this example, I did. ODM doesn't require anyone to name an item that way.
 
-### 1. EDC Vendors Own the Output
-Most sponsors don't generate ODM — they receive it from EDC platforms like Medidata or Oracle. That means:
-- The structure is often proprietary or inconsistent
-- There's little transparency into how the ODM is generated
-- There's no incentive (yet) to clean or standardize it
+If the same item came out of an EDC system as `IT.48721`, it could still identify the field perfectly well. My program would have no way to get `DM.SUBJID` from that identifier alone.
 
-### 2. Specs Are Still Handwritten
-Even with ODM in place, many orgs still create and pass around Excel/Word-based specs for SDTM mapping. Why?
-- It feels familiar
-- Programmers are used to SAS, not metadata parsing
-- Clinical teams often work in silos from engineers
+## Where I still need a programmer
 
-### 3. ODM Is Treated as an Archive, Not a Tool
-The industry tends to treat ODM as a recordkeeping format—something to store, not something to build with. It was always meant to be both.
+When I first wrote this article, I used a pain severity question as an example. I suggested that knowing the permitted responses could tell us how to generate the standardized results. I'd qualify that today.
 
-## What If We Used ODM as Intended?
+Suppose the form lets you select Mild, Moderate or Severe. The codelist tells me what `MOD` means. Should Moderate also have a numeric score? If so, which scoring rule applies? I need more information to answer those questions.
 
-| Current State           | Future State (ODM-Driven)          |
-| ----------------------- | ---------------------------------- |
-| Manual SDTM programming | Auto-scaffolded SDTM SQL           |
-| Excel-based specs       | Machine-readable mappings          |
-| Per-study derivations   | Modular overrides                  |
-| No lineage              | Full traceability from CRF to SDTM |
-| Rework across studies   | Reuse with metadata versioning     |
+I've run into a similar distinction building [SDTM Blueprint-as-a-Service (BaaS)](https://github.com/mlogan914/sdtm-blueprint-as-a-service). In the sample study, several checkboxes contribute to a single race variable. The metadata helps identify the contributing fields. I supplied the [SQL that handles multiple selections](https://github.com/mlogan914/sdtm-blueprint-as-a-service/blob/main/odm-2-0/studies/VEXIN-03/overrides/custom/dm/derive_race.sql).
 
-<!-- <script src="https://gist.github.com/mlogan914/b73fa337f982f697fa4f55e58279fd72.js"></script> -->
+So far, the prototype builds one Demographics (DM) view. You can [inspect the results for two subjects](https://github.com/mlogan914/sdtm-blueprint-as-a-service/blob/main/docs/sample-output.md), including the placeholder for the age derivation.
 
-By parsing ODM and pairing it with a reference model (e.g., SDTMIG or CDISC Library), we can:
-- Automatically match ItemOIDs to SDTM targets
-- Generate compliant scaffolding for standard domains
-- Allow for lightweight custom overrides where needed
+What I'd like to carry forward across studies and domains is the ability to start with a mapping a programmer can review, see how it was generated and spend time on the decisions that actually need their attention.
 
-## What I'm Building
+## Who controls what comes out of the EDC?
 
-I've been working on a Blueprint-as-a-Service (BaaS) framework that:
-- Parses ODM-JSON or ODM-XML
-- Matches metadata to SDTM targets
-- Generates scaffolding SQL using DBT
-- Supports overrides for custom derivations
-- Outputs traceable, auditable pipeline templates
+This is the part I can't answer by building my own example. I controlled both ends of it.
 
-My goal is to make SDTM programming modular, inspectable, and automatable, while still honoring the deep expertise of clinical teams and the nuances of individual studies.
+If I were working with a sponsor's global library, could the study builder assign an identifier like `IT.DM.SUBJID`? If they could, would it come through unchanged in the ODM export? What would happen after an amendment or when the form was reused in another study?
 
-I'll be sharing more about the project soon. But for now, I want to invite others to reflect with me:
+I'd also like to know what happens when a platform generates its own identifiers. Could a sponsor supply an alias that survives the export? Is there a stable field identifier I could use to look up an approved mapping elsewhere?
 
-> The goal is to respect people’s time and expertise by removing unnecessary busywork.
+Those answers would change where I'd put the mapping logic. They'd also tell me how much work a study team would have to do to maintain it.
 
-We don't need to wait for vendors to catch up.
-We can start small. Build modularly. Use the standards we already have.
+If you build studies or work with ODM exports, **I'd love to see one field make the trip.** Pick a field in a synthetic study, show me what you can set in the study builder, then show me the corresponding `ItemDef` in the export. A short excerpt from a synthetic study export, along with the platform and export method, would help.
 
-With intentional design, we can close the gap between what is possible and what actually gets built.
-
-<div class="notice--info">
-<strong>UPDATE:</strong> Project status and ongoing work are tracked 
-<a href="https://github.com/mlogan914/sdtm-blueprint-as-a-service">here</a>.
-</div>
-
----
-
-💬 If you're enjoying the ideas here and want to stay connected, feel free to [connect with me on LinkedIn](https://www.linkedin.com/in/mlogan914/). I'd love to stay in touch with others thinking about the future of clinical data and systems design.
+You can [reach me on LinkedIn](https://www.linkedin.com/in/mlogan914/). I'm especially curious to hear from people who've tried to carry the same field definition from one study to the next.
 
 ---
 
 > **Disclaimer:** This article reflects my personal views only and is for informational purposes. It does not represent professional advice or the positions of any past or current employer. No confidential or proprietary information is shared, and I disclaim all liability for how you use its content. Third-party links or tool mentions are not endorsements.
-
-## Glossary of Acronyms
-{% capture acronyms %}
-{% include acronyms.md %}
-{% endcapture %}
-{{ acronyms | markdownify }}
-
-<!-- <script src="https://gist.github.com/mlogan914/f81e616779a5cde4d46644dce24393ae.js"></script> -->
