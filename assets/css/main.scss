@@ -94,21 +94,6 @@ html {
     }
   }
 
-// 2023-12-12: Still don't really understand scss... oh well
-// 2022-05-17: This changes the code box. Do you wonder how you can find this out yourself?
-// Use the inspect tool and look at which class you are selecting. This one
-// highlights pre.highlight and class=highlight! YES YES YES YES I FINALLY
-// FIGURED THIS OUT I feel so stupid that it took me so long but I
-// can finally style the code box, lol.
-.highlight {
-  margin: 0;
-  padding: 0.2em;
-  font-family: $monospace;
-  // font-size: $type-size-5b;
-  font-size: 0.9em;
-  line-height: 1.5;
-}
-
 blockquote {
   margin: 0em; // Remove all margin (push on the left)
   margin-block: 2em; // Used to be 20www0ww
@@ -164,12 +149,33 @@ blockquote {
   border-color: #374151;
 }
 
-// #Added to overwite code block formatiing
-code {
-  color: #222;           // darker text
-  background-color: #f5f5f5; // subtle background
-  padding: 2px 6px;
+/* Inline code */
+.page__content :not(pre) > code {
+  color: #e5e7eb;
+  background-color: #1f2937;
+  font-size: 0.9em;
+  padding: 0.1em 0.25em;
   border-radius: 4px;
+}
+
+/* Set the size once so nested Rouge highlights do not shrink the text. */
+div.highlighter-rouge,
+figure.highlight {
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.highlight pre,
+pre.highlight,
+pre code {
+  font-size: inherit;
+}
+
+pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
 }
 
 /* Header */
