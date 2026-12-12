@@ -53,17 +53,17 @@ The interesting part to me is **who got to choose that identifier**. In this exa
 
 If the same item came out of an EDC system as `IT.48721`, it could still identify the field perfectly well. My program would have no way to get `DM.SUBJID` from that identifier alone.
 
-## Where I still need a programmer
+## Where clinical and programming expertise still matters
 
-When I first wrote this article, I used a pain severity question as an example. I suggested that knowing the permitted responses could tell us how to generate the standardized results. I'd qualify that today.
+When I first wrote this article, I used a pain severity question as an example. If the codelist tells me that `MOD` means Moderate, I can use that information to decode the response. What I can't tell from the codelist alone is whether the questionnaire calls for a numeric score.
 
-Suppose the form lets you select Mild, Moderate or Severe. The codelist tells me what `MOD` means. Should Moderate also have a numeric score? If so, which scoring rule applies? I need more information to answer those questions.
+If it does, the clinical team can confirm which scoring instructions apply. A programmer can then write the derivation and test it against examples with known scores. My question is, if the next study uses the same questionnaire, scoring rules and input structure, why write that code all over again?
 
-I've run into a similar distinction building [SDTM Blueprint-as-a-Service (BaaS)](https://github.com/mlogan914/sdtm-blueprint-as-a-service). In the sample study, several checkboxes contribute to a single race variable. The metadata helps identify the contributing fields. I supplied the [SQL that handles multiple selections](https://github.com/mlogan914/sdtm-blueprint-as-a-service/blob/main/odm-2-0/studies/VEXIN-03/overrides/custom/dm/derive_race.sql).
+Here's how I've approached reuse in [SDTM Blueprint-as-a-Service (BaaS)](https://github.com/mlogan914/sdtm-blueprint-as-a-service). A programmer can configure a standard derivation for a rule that carries across studies or supply custom SQL for a particular study. Either way, the team can review the generated SQL and check the results.
 
-So far, the prototype builds one Demographics (DM) view. You can [inspect the results for two subjects](https://github.com/mlogan914/sdtm-blueprint-as-a-service/blob/main/docs/sample-output.md), including the placeholder for the age derivation.
+In my Demographics (DM) example, several checkboxes contribute to one variable, `RACE`. The ODM aliases identify which fields contribute. I wrote the [study-specific SQL](https://github.com/mlogan914/sdtm-blueprint-as-a-service/blob/main/odm-2-0/studies/VEXIN-03/overrides/custom/dm/derive_race.sql) that returns `MULTIPLE` when more than one of those boxes is checked. You can [compare the results for two subjects](https://github.com/mlogan914/sdtm-blueprint-as-a-service/blob/main/docs/sample-output.md).
 
-What I'd like to carry forward across studies and domains is the ability to start with a mapping a programmer can review, see how it was generated and spend time on the decisions that actually need their attention.
+On the next study, I'd want to spend my time checking whether the form collects the same information and whether the rule still applies. If both hold, I should be able to reuse the work.
 
 ## Who controls what comes out of the EDC?
 
